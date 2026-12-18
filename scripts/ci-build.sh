@@ -55,6 +55,9 @@ run apt-install apt-get install -y -qq --no-install-recommends \
   libxkbcommon-dev libepoxy-dev libdrm-dev \
   libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
 
+# Ghostty links `bzip2` (expecting libbzip2.so), Debian ships libbz2.so.
+ln -sf /usr/lib/aarch64-linux-gnu/libbz2.so /usr/local/lib/libbzip2.so
+
 step "python/meson/ninja/cmake/patchelf toolchain"
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh >/dev/null
