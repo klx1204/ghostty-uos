@@ -47,7 +47,7 @@ run apt-install apt-get install -y -qq --no-install-recommends \
   ca-certificates curl xz-utils bzip2 zstd \
   gperf xsltproc itstool libxslt1.1 python3 python3-libxml2 \
   sassc libsass1 \
-  libffi-dev zlib1g-dev libpng-dev libexpat1-dev libcurl4-openssl-dev \
+  libffi-dev zlib1g-dev libpng-dev libbz2-dev libexpat1-dev libcurl4-openssl-dev \
   libx11-dev libxext-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev \
   libxinerama-dev libxdamage-dev libxrender-dev libxcomposite-dev libx11-xcb-dev \
   libxcb1-dev libxcb-render0-dev libxcb-shm0-dev libxcb-xfixes0-dev libxcb-shape0-dev \
