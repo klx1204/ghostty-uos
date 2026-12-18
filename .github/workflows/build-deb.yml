@@ -34,6 +34,25 @@ jobs:
           git -C work/ghostty checkout FETCH_HEAD
           git -C work/ghostty log -1 --oneline
 
+      - name: Precompile GTK blueprints (blueprint-compiler >= 0.20)
+        run: |
+          docker pull debian:sid
+          docker run --rm -v "$PWD:/work" -w /work debian:sid bash -c '
+            set -e
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends \
+              blueprint-compiler gir1.2-gtk-4.0 gir1.2-adw-1 ca-certificates
+            rm -rf /work/prebuilt-ui
+            mkdir -p /work/prebuilt-ui
+            cd /work/work/ghostty/src/apprt/gtk/ui
+            for f in */*.blp; do
+              rel="${f%.blp}.ui"
+              mkdir -p "/work/prebuilt-ui/$(dirname "$rel")"
+              blueprint-compiler compile --output "/work/prebuilt-ui/$rel" "$f"
+            done
+          '
+          find prebuilt-ui -type f | sort
+
       - name: Build in Debian 10 (glibc 2.28) arm64 container
         run: |
           docker pull debian:buster

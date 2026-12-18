@@ -90,7 +90,45 @@ cat > "$TOOLS/sassc" <<'EOF'
 export LD_LIBRARY_PATH=/work/build/src/libsass-3.6.6/lib
 exec /usr/bin/sassc "$@"
 EOF
-chmod +x "$TOOLS/msgfmt" "$TOOLS/itstool" "$TOOLS/xsltproc" "$TOOLS/sassc"
+cat > "$TOOLS/blueprint-compiler" <<'EOF'
+#!/bin/bash
+PRE=/work/prebuilt-ui
+if [ "${1:-}" = "--version" ]; then
+  echo "0.22.2"
+  exit 0
+fi
+if [ "${1:-}" = "compile" ]; then
+  shift
+  out=""
+  inp=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --output|-o)
+        out="$2"
+        shift 2
+        ;;
+      --*)
+        shift
+        ;;
+      *)
+        inp="$1"
+        shift
+        ;;
+    esac
+  done
+  rel=$(printf '%s' "$inp" | sed -E 's#.*/([^/]+/[^/]+)\.blp$#\1.ui#')
+  if [ ! -f "$PRE/$rel" ]; then
+    echo "prebuilt blueprint UI missing: $rel (input: $inp)" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$out")"
+  cp "$PRE/$rel" "$out"
+  exit 0
+fi
+echo "unsupported blueprint-compiler invocation: $*" >&2
+exit 1
+EOF
+chmod +x "$TOOLS/msgfmt" "$TOOLS/itstool" "$TOOLS/xsltproc" "$TOOLS/sassc" "$TOOLS/blueprint-compiler"
 
 fixpc() {
   local pc
@@ -302,15 +340,19 @@ ZIG="$BUILD/toolchain/zig-aarch64-linux-0.17.1/zig"
 cd "$GHOSTTY_SRC"
 export ZIG_GLOBAL_CACHE_DIR="$BUILD/zig-build-cache"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
+# Build natively inside the Debian 10 container (glibc 2.28). Do NOT pass
+# -Dtarget here: an explicit target disables native system include paths
+# (e.g. /usr/include for X11 headers in translate-c).
 run ghostty-build "$ZIG" build -j3 \
   --prefix /usr \
   --cache-dir "$BUILD/ghostty-cache" \
   --system "$BUILD/zig-cache/p" \
   -Doptimize=ReleaseFast \
   -Dcpu=baseline \
-  -Dtarget=aarch64-linux-gnu.2.28 \
+  -Demit-docs=false \
   -Dinstalled-exe-path=/usr/bin/ghostty \
-  -fno-sys=gtk4-layer-shell
+  -fno-sys=gtk4-layer-shell \
+  -fno-sys=oniguruma
 ls -la "$STAGE/usr/bin/ghostty"
 
 step "compile GSettings schemas"
