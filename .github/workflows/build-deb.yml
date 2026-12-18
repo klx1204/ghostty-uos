@@ -33,6 +33,7 @@ jobs:
           git -C work/ghostty fetch --depth 1 origin 415fd12c8c5161a2c0d08650a6e4b34f330e47f3
           git -C work/ghostty checkout FETCH_HEAD
           git -C work/ghostty log -1 --oneline
+          echo "GHOSTTY_SHORT=$(git -C work/ghostty rev-parse --short=9 HEAD)" >> "$GITHUB_ENV"
 
       - name: Precompile GTK blueprints (blueprint-compiler >= 0.20)
         run: |
@@ -58,6 +59,7 @@ jobs:
           docker pull debian:buster
           docker run --rm --name ghostty-uos-build \
             -e GHOSTTY_SRC=/work/work/ghostty \
+            -e GHOSTTY_SHORT="$GHOSTTY_SHORT" \
             -v "$PWD:/work" -w /work \
             debian:buster bash /work/scripts/ci-build.sh
 
@@ -65,6 +67,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ghostty-uos-arm64-deb
-          path: work/out/*.deb
+          path: out/*.deb
           retention-days: 14
           if-no-files-found: error

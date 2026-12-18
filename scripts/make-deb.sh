@@ -14,7 +14,7 @@ DEBROOT=$(mktemp -d /tmp/ghostty-debroot.XXXXXX)
 trap 'rm -rf "$DEBROOT"' EXIT
 
 VERSION=$(grep -m1 '\.version = ' "$GHOSTTY_SRC/build.zig.zon" | sed -E 's/.*"([^"]+)".*/\1/')
-SHORT=$(git -C "$GHOSTTY_SRC" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)
+SHORT=${GHOSTTY_SHORT:-$(git -C "$GHOSTTY_SRC" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)}
 BASE=${VERSION//-/\~}
 DEBVER="${BASE}+git${SHORT}-1"
 DEBNAME="ghostty_${DEBVER}_arm64.deb"
