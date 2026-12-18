@@ -1,0 +1,51 @@
+name: Build Ghostty UOS deb
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/powershell /usr/share/swift 2>/dev/null || true
+          docker system prune -af || true
+          df -h /
+
+      - name: Fetch Ghostty source at pinned commit
+        run: |
+          mkdir -p work
+          git init work/ghostty
+          git -C work/ghostty remote add origin https://github.com/ghostty-org/ghostty.git
+          git -C work/ghostty fetch --depth 1 origin 415fd12c8c5161a2c0d08650a6e4b34f330e47f3
+          git -C work/ghostty checkout FETCH_HEAD
+          git -C work/ghostty log -1 --oneline
+
+      - name: Build in Debian 10 (glibc 2.28) arm64 container
+        run: |
+          docker pull debian:buster
+          docker run --rm --name ghostty-uos-build \
+            -e GHOSTTY_SRC=/work/work/ghostty \
+            -v "$PWD:/work" -w /work \
+            debian:buster bash /work/scripts/ci-build.sh
+
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghostty-uos-arm64-deb
+          path: work/out/*.deb
+          retention-days: 14
+          if-no-files-found: error
