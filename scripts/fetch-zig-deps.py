@@ -52,9 +52,11 @@ def extract_package(archive, pdir):
             skip_top = False
             if len(tops) == 1:
                 top = next(iter(tops))
-                has_top_dir = any(m.name == top and m.isdir() for m in members)
+                nested = any(n.startswith(top + "/") for n in names)
                 all_under = all(n == top or n.startswith(top + "/") for n in names)
-                skip_top = has_top_dir and all_under
+                # Strip the single top-level directory even when the archive
+                # has no explicit directory entry for it (e.g. `aro`).
+                skip_top = nested and all_under
             for m in members:
                 if skip_top:
                     parts = m.name.split("/", 1)
