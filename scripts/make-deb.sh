@@ -21,8 +21,26 @@ DEBNAME="ghostty_${DEBVER}_arm64.deb"
 
 echo ">>> packaging $DEBNAME"
 
-mkdir -p "$DEBROOT/usr/bin" "$DEBROOT$PREFIX/lib" "$DEBROOT$PREFIX/share/glib-2.0/schemas"
-cp -a "$STAGE/usr/bin/ghostty" "$DEBROOT/usr/bin/ghostty"
+mkdir -p "$DEBROOT/usr/bin" "$DEBROOT$PREFIX/bin" "$DEBROOT$PREFIX/lib" "$DEBROOT$PREFIX/share/glib-2.0/schemas"
+cp -a "$STAGE/usr/bin/ghostty" "$DEBROOT$PREFIX/bin/ghostty"
+chmod 755 "$DEBROOT$PREFIX/bin/ghostty"
+
+# Launcher: on UOS 20 systems whose EGL/GBM symlinks are redirected to the
+# Mali GLES driver (EGL 1.4, no desktop OpenGL 4.3), use the bundled Mesa
+# software EGL stack with Ghostty's CPU frame readback fallback.
+cat > "$DEBROOT/usr/bin/ghostty" <<'WRAPPER'
+#!/bin/sh
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+EXE="$SELF_DIR/../lib/ghostty/bin/ghostty"
+if [ -e /etc/dpkg/dpkg.cfg.d/01-relink-mali ] || \
+   readlink -f /usr/lib/aarch64-linux-gnu/libEGL.so.1 2>/dev/null | grep -q libmali; then
+  : "${MESA_GL_VERSION_OVERRIDE:=4.3}"
+  : "${MESA_GLSL_VERSION_OVERRIDE:=430}"
+  : "${GSK_RENDERER:=cairo}"
+  export MESA_GL_VERSION_OVERRIDE MESA_GLSL_VERSION_OVERRIDE GSK_RENDERER
+fi
+exec "$EXE" "$@"
+WRAPPER
 chmod 755 "$DEBROOT/usr/bin/ghostty"
 
 # Ghostty's own resources (desktop file, metainfo, icons, terminfo, locates...)
@@ -69,7 +87,7 @@ fi
 find "$DEBROOT$PREFIX/lib" -type f -name '*.so*' -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 # Set RUNPATH so the binary/libraries find the private libraries
-patchelf --set-rpath "$PREFIX/lib" "$DEBROOT/usr/bin/ghostty"
+patchelf --set-rpath "$PREFIX/lib" "$DEBROOT$PREFIX/bin/ghostty"
 while IFS= read -r -d '' f; do
   patchelf --set-rpath "$PREFIX/lib" "$f" 2>/dev/null || true
 done < <(find "$DEBROOT$PREFIX/lib" -type f -name '*.so*' -print0)
@@ -96,7 +114,7 @@ scan_file() {
   done < <(readelf -d "$f" 2>/dev/null | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
 }
 
-scan_file "$DEBROOT/usr/bin/ghostty"
+scan_file "$DEBROOT$PREFIX/bin/ghostty"
 while IFS= read -r -d '' f; do
   scan_file "$f"
 done < <(find "$DEBROOT$PREFIX/lib" -type f -name '*.so*' -print0)
@@ -105,7 +123,7 @@ done < <(find "$DEBROOT$PREFIX/lib" -type f -name '*.so*' -print0)
 for pkg in libc6 libgcc1 libstdc++6 zlib1g libpng16-16 libcurl4 libexpat1 \
            libx11-6 libxext6 libxi6 libxrandr2 libxcursor1 libxfixes3 libxinerama1 \
            libxdamage1 libxrender1 libxcomposite1 libxkbcommon0 libepoxy0 libdrm2 \
-           libegl1 libgl1 libglvnd0 fontconfig; do
+           libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglvnd0 fontconfig; do
   deps["$pkg"]=1
 done
 # libc6 requires glibc 2.28 (UOS 20 / Debian 10)

@@ -341,6 +341,36 @@ run zig-deps /opt/py/bin/python /work/scripts/fetch-zig-deps.py "$GHOSTTY_SRC" "
 step "build ghostty"
 ZIG="$BUILD/toolchain/zig-aarch64-linux-0.17.1/zig"
 [ -x "$ZIG" ] || { echo "zig missing"; exit 1; }
+
+# Patch: only attempt dma-buf export when the EGL driver actually advertises
+# EGL_MESA_image_dma_buf_export. Software drivers (Mesa swrast) lack the
+# driver hook and crash inside eglCreateImage; letting exportDmabuf fail lets
+# Ghostty use its built-in CPU readback presentation fallback.
+/opt/py/bin/python - <<'PY'
+import os, pathlib
+p = pathlib.Path(os.environ["GHOSTTY_SRC"]) / "src/renderer/opengl/Target.zig"
+s = p.read_text()
+old = """pub fn exportDmabuf(
+    self: *const Self,
+    display: *egl.Display,
+    context: *egl.Context,
+) !Dmabuf {
+    try self.blitToExport();"""
+new = """pub fn exportDmabuf(
+    self: *const Self,
+    display: *egl.Display,
+    context: *egl.Context,
+) !Dmabuf {
+    {
+        const ext_ptr = egl.c.eglQueryString(display, egl.c.EGL_EXTENSIONS) orelse return error.DmabufUnsupported;
+        if (std.mem.indexOf(u8, std.mem.span(ext_ptr), "EGL_MESA_image_dma_buf_export") == null) return error.DmabufUnsupported;
+    }
+    try self.blitToExport();"""
+if old not in s:
+    raise SystemExit("Target.zig patch context not found")
+p.write_text(s.replace(old, new, 1))
+PY
+
 cd "$GHOSTTY_SRC"
 export ZIG_GLOBAL_CACHE_DIR="$BUILD/zig-build-cache"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
@@ -358,6 +388,10 @@ run ghostty-build "$ZIG" build -j3 \
   -fno-sys=gtk4-layer-shell \
   -fno-sys=oniguruma
 ls -la "$STAGE/usr/bin/ghostty"
+
+step "install bundled EGL/GBM helper libraries"
+cp /work/third_party/uos-libegl/libEGL.so.1 "$STAGE$PREFIX/lib/libEGL.so.1"
+cp /work/third_party/uos-libgbm/libgbm.so.1 "$STAGE$PREFIX/lib/libgbm.so.1"
 
 step "compile GSettings schemas"
 if [ -x "$STAGE$PREFIX/bin/glib-compile-schemas" ]; then
