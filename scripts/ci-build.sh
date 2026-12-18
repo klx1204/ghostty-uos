@@ -69,6 +69,7 @@ run uv-pip uv pip install --python /opt/py/bin/python \
   "meson==1.12.1" "ninja==1.13.2" "patchelf==0.19.3.0" "cmake==3.31.6"
 
 export PATH="$TOOLS:/opt/py/bin:$STAGE$PREFIX/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export DESTDIR="$STAGE"
 export LD_LIBRARY_PATH="$STAGE$PREFIX/lib:$STAGE/usr/lib"
 export PKG_CONFIG_PATH="$STAGE$PREFIX/lib/pkgconfig:$STAGE$PREFIX/share/pkgconfig"
 
