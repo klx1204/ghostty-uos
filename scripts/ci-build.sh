@@ -87,7 +87,7 @@ exec /usr/bin/xsltproc "$@"
 EOF
 cat > "$TOOLS/sassc" <<'EOF'
 #!/bin/bash
-export LD_LIBRARY_PATH=/work/build/libsass-3.6.6/lib
+export LD_LIBRARY_PATH=/work/build/src/libsass-3.6.6/lib
 exec /usr/bin/sassc "$@"
 EOF
 chmod +x "$TOOLS/msgfmt" "$TOOLS/itstool" "$TOOLS/xsltproc" "$TOOLS/sassc"
